@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ r.stock_name }} ({{ r.stock_id }}) - StockAnalyzer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0d1117;
+    color: #c9d1d9;
+    padding: 20px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+
+  .header {
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+  }
+  .header h1 { font-size: 1.6em; color: #fff; }
+  .header .market-tag {
+    display: inline-block;
+    font-size: 0.7em;
+    padding: 2px 10px;
+    border-radius: 10px;
+    margin-left: 8px;
+    vertical-align: middle;
+    background: rgba(88, 166, 255, 0.15);
+    color: #58a6ff;
+    border: 1px solid rgba(88, 166, 255, 0.3);
+  }
+  .header .price {
+    font-size: 2em;
+    font-weight: bold;
+    margin: 8px 0;
+  }
+  .header .price .up { color: #3fb950; }
+  .header .price .down { color: #f85149; }
+  .header .meta { color: #8b949e; font-size: 0.85em; }
+
+  .card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 1.1em;
+    margin-bottom: 12px;
+    color: #58a6ff;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9em;
+  }
+  th, td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid #21262d;
+  }
+  th { color: #8b949e; font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .up { color: #3fb950; }
+  .down { color: #f85149; }
+  .neutral { color: #d29922; }
+
+  .score {
+    text-align: center;
+    padding: 20px;
+  }
+  .score .value { font-size: 2.5em; font-weight: bold; }
+  .score .bar {
+    width: 100%;
+    height: 8px;
+    background: #21262d;
+    border-radius: 4px;
+    margin: 12px 0;
+    overflow: hidden;
+  }
+  .score .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s;
+  }
+  .score .rec {
+    font-size: 1.3em;
+    margin-top: 8px;
+  }
+  .score .sub { color: #8b949e; font-size: 0.85em; margin-top: 6px; }
+
+  .signal-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.8em;
+    font-weight: 600;
+  }
+  .signal-up { background: rgba(63, 185, 80, 0.15); color: #3fb950; }
+  .signal-down { background: rgba(248, 81, 73, 0.15); color: #f85149; }
+  .signal-neutral { background: rgba(210, 153, 34, 0.15); color: #d29922; }
+
+  .chart-container {
+    background: #0d1117;
+    border-radius: 6px;
+    overflow: auto;
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    line-height: 1.1;
+  }
+  .chart-container pre { padding: 10px; }
+  .chart-box { position: relative; height: 250px; width: 100%; }
+
+  .back-link {
+    display: inline-block;
+    margin-bottom: 16px;
+    color: #58a6ff;
+    text-decoration: none;
+  }
+  .back-link:hover { text-decoration: underline; }
+
+  .detail-item { margin: 4px 0; font-size: 0.9em; }
+  .detail-item .label { color: #8b949e; }
+  .detail-section { margin-top: 8px; }
+
+  .row { display: flex; gap: 16px; }
+  .row .card { flex: 1; }
+  @media (max-width: 700px) { .row { flex-direction: column; } }
+
+  .tag { 
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.75em;
+    margin: 2px;
+  }
+  .tag-strong-buy { background: rgba(63,185,80,0.2); color: #3fb950; border: 1px solid #3fb950; }
+  .tag-buy { background: rgba(63,185,80,0.1); color: #3fb950; }
+  .tag-hold { background: rgba(210,153,34,0.1); color: #d29922; }
+  .tag-sell { background: rgba(248,81,73,0.1); color: #f85149; }
+  .tag-strong-sell { background: rgba(248,81,73,0.2); color: #f85149; border: 1px solid #f85149; }
+
+  .summary-line { font-size: 0.85em; color: #8b949e; margin: 4px 0; }
+  .summary-line .val-up { color: #3fb950; }
+  .summary-line .val-down { color: #f85149; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="container">
+  <a href="/" class="back-link">← 返回查詢</a>
+
+  {% if r.error %}
+  <div class="card" style="text-align:center; color:#f85149;">
+    <h2>❌ {{ r.error }}</h2>
+  </div>
+  {% else %}
+
+  <div class="header">
+    <h1>
+      {{ r.stock_name }} ({{ r.stock_id }})
+      <span class="market-tag">{{ r.market_label }}</span>
+    </h1>
+    <div class="price {% if r.change >= 0 %}up{% else %}down{% endif %}">
+      {{ r.close }}
+      <span style="font-size:0.5em;">
+        {% if r.change >= 0 %}+{% endif %}{{ r.change }} ({% if r.change_pct >= 0 %}+{% endif %}{{ r.change_pct }}%)
+      </span>
+    </div>
+    <div class="meta">最後收盤價</div>
+  </div>
+
+  <div class="card">
+    <h2>📈 股價走勢圖</h2>
+    <div class="chart-box">
+      <canvas id="priceChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📊 技術指標</h2>
+    <table>
+      <tr><th>指標</th><th>數值</th><th>訊號</th></tr>
+      {% for key, (score, reason) in r.tech_signals.items() %}
+      <tr>
+        <td>{{ signal_key_label.get(key, key) }}</td>
+        <td class="num">
+          {% if key == 'rsi' %}{{ r.indicators.get('RSI(14)', '-') }}
+          {% elif key == 'ma' %}
+            {% for k in ['MA5','MA10','MA20'] %}
+              {% if r.indicators.get(k) and r.indicators[k] != '-' %}
+                {{ k }}={{ r.indicators[k] }} {% endif %}
+            {% endfor %}
+          {% elif key == 'macd' %}
+            {% for k in ['MACD','MACD訊號'] %}
+              {% if r.indicators.get(k) and r.indicators[k] != '-' %}
+                {{ k }}={{ r.indicators[k] }} {% endif %}
+            {% endfor %}
+          {% elif key == 'kdj' %}
+            {% for k in ['K值','D值'] %}
+              {% if r.indicators.get(k) and r.indicators[k] != '-' %}
+                {{ k }}={{ r.indicators[k] }} {% endif %}
+            {% endfor %}
+          {% else %}-{% endif %}
+        </td>
+        <td>
+          {% if score > 0 %}
+            <span class="signal-badge signal-up">▲ 多</span>
+          {% elif score < 0 %}
+            <span class="signal-badge signal-down">▼ 空</span>
+          {% else %}
+            <span class="signal-badge signal-neutral">● 中性</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% if r.inst_summary %}
+  <div class="card">
+    <h2>{% if r.market == 'TW' %}🏦 三大法人買賣超{% else %}🏦 北向資金{% endif %}</h2>
+    {% if r.inst_df %}
+    <table>
+      <tr>
+        <th>日期</th>
+        {% for col, label in label_map.items() %}
+          {% if col in r.inst_df[0] %}<th class="num">{{ label }}</th>{% endif %}
+        {% endfor %}
+      </tr>
+      {% for row in r.inst_df[-5:] %}
+      <tr>
+        <td>{{ row.date }}</td>
+        {% for col, label in label_map.items() %}
+          {% if col in row %}
+          <td class="num {% if row[col] >= 0 %}up{% else %}down{% endif %}">
+            {{ "{:+,}".format(row[col]|int) }}
+          </td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </table>
+    <div style="margin-top:10px; font-size:0.85em; color:#8b949e;">
+      {% for col, s in r.inst_summary.items() %}
+        {% if s.get('trend') %}
+        <div>{{ s.label }}: 今日 {{ "{:+,}".format(s.latest) }} 張 | 近5日 {{ s.trend }}{{ s.strength }}</div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="margin-top:8px;">
+      {% for col, s in r.inst_summary.items() %}
+        <div class="summary-line">
+          {{ s.label }}:
+          {% if s.change_shares is defined %}
+            <span class="{% if s.change_shares >= 0 %}val-up{% else %}val-down{% endif %}">
+              {{ "{:+,}".format(s.change_shares) }} 股
+            </span>
+            （{{ s.trend }}）
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if r.margin_summary %}
+  <div class="card">
+    <h2>💰 融資融券</h2>
+    <table>
+      <tr><th>項目</th><th class="num">餘額</th><th class="num">增減</th></tr>
+      {% for label, info in r.margin_summary.items() %}
+      <tr>
+        <td>{{ label }}</td>
+        <td class="num">{{ "{:,}".format(info.value) }}</td>
+        <td class="num {% if info.change >= 0 %}up{% else %}down{% endif %}">
+          {{ "{:+,}".format(info.change) }}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="card score">
+    {% set total = r.score_result.total %}
+    {% set pct = ((total + 3) / 6 * 100)|round %}
+    {% if pct < 0 %}{% set pct = 0 %}{% endif %}
+    {% if pct > 100 %}{% set pct = 100 %}{% endif %}
+    {% set rec = r.recommendation %}
+
+    <div class="value {% if total > 0 %}up{% else %}down{% endif %}">
+      {{ "{:+.2f}".format(total) }}
+    </div>
+    <div class="bar">
+      <div class="bar-fill {% if total > 0 %}" style="background:linear-gradient(90deg,#3fb950,#2ea043);width:{{ pct }}%{% else %}" style="background:linear-gradient(90deg,#f85149,#da3633);width:{{ 100-pct }}%;margin-left:{{ pct }}%{% endif %}"></div>
+    </div>
+    <div class="rec">
+      {% if '強力買進' in rec or '買進' in rec %}
+        <span class="tag tag-strong-buy">{{ rec }}</span>
+      {% elif '持有' in rec %}
+        <span class="tag tag-hold">{{ rec }}</span>
+      {% elif '強力賣出' in rec or '賣出' in rec %}
+        <span class="tag tag-strong-sell">{{ rec }}</span>
+      {% endif %}
+    </div>
+    <div class="sub">
+      技術面: {{ "{:+.2f}".format(r.score_result.tech_score) }}
+      | 法人籌碼: {{ "{:+.2f}".format(r.score_result.inst_score) }}
+      | 融資券: {{ "{:+.2f}".format(r.score_result.margin_score) }}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📋 指標投票明細</h2>
+    <div style="font-size:0.85em; color:#8b949e; margin-bottom:8px;">
+      共 {{ r.score_result.total_count }} 項指標｜✅ 看多 {{ r.score_result.buy_count }} ｜❌ 看空 {{ r.score_result.sell_count }}
+    </div>
+    {% for cat, label, score, reason, icon in r.score_result.votes %}
+    <div class="detail-item">
+      <span class="{% if score > 0 %}up{% else %}down{% endif %}">{{ icon }}</span>
+      <span class="label">{{ reason }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% endif %}
+</div>
+<script>
+const ctx = document.getElementById('priceChart');
+const dates = {{ r.dates|tojson }};
+const prices = {{ r.prices|tojson }};
+const upColor = '#3fb950';
+const downColor = '#f85149';
+const borderColor = prices[0] <= prices[prices.length-1] ? upColor : downColor;
+const bgColor = prices[0] <= prices[prices.length-1]
+  ? 'rgba(63,185,80,0.1)' : 'rgba(248,81,73,0.1)';
+
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: dates,
+    datasets: [{
+      label: '收盤價',
+      data: prices,
+      borderColor: borderColor,
+      backgroundColor: bgColor,
+      borderWidth: 2,
+      pointRadius: 0,
+      pointHitRadius: 10,
+      fill: true,
+      tension: 0.1
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        ticks: { maxTicksLimit: 8, color: '#8b949e' },
+        grid: { color: 'rgba(255,255,255,0.05)' }
+      },
+      y: {
+        ticks: { color: '#8b949e' },
+        grid: { color: 'rgba(255,255,255,0.05)' }
+      }
+    },
+    interaction: { intersect: false, mode: 'index' }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockAnalyzer - 台股/陸股分析工具</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+  .container {
+    text-align: center;
+    padding: 40px;
+    width: 100%;
+    max-width: 540px;
+  }
+  h1 {
+    font-size: 2.2em;
+    margin-bottom: 10px;
+    background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: #888; margin-bottom: 30px; font-size: 0.95em; }
+  .input-group {
+    display: flex;
+    gap: 10px;
+  }
+  .input-group select {
+    padding: 14px 12px;
+    border: 2px solid #444;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.08);
+    color: #ccc;
+    font-size: 1em;
+    outline: none;
+    appearance: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.3s;
+  }
+  .input-group select option {
+    background: #1a1a2e;
+    color: #fff;
+  }
+  .input-group select:hover, .input-group select:focus { border-color: #3a7bd5; }
+  .input-group input {
+    flex: 1;
+    padding: 14px 18px;
+    border: 2px solid #444;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 1.2em;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+  .input-group input:focus { border-color: #3a7bd5; }
+  .input-group input::placeholder { color: #666; }
+  .input-group button {
+    padding: 14px 24px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+    color: #fff;
+    font-size: 1.1em;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    flex-shrink: 0;
+  }
+  .input-group button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(58, 123, 213, 0.4);
+  }
+  .error {
+    background: rgba(255, 50, 50, 0.2);
+    border: 1px solid #ff4444;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 20px;
+    color: #ff6666;
+  }
+  .examples {
+    margin-top: 30px;
+    color: #666;
+    font-size: 0.85em;
+  }
+  .examples .group { margin: 8px 0; }
+  .examples .group-label { display: block; margin-bottom: 4px; font-size: 0.9em; }
+  .examples span {
+    display: inline-block;
+    margin: 4px 6px;
+    padding: 4px 12px;
+    border: 1px solid #444;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.3s;
+  }
+  .examples span:hover { border-color: #3a7bd5; }
+  .loading {
+    display: none;
+    margin-top: 20px;
+    color: #888;
+  }
+  .loading .spinner {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border: 3px solid #444;
+    border-top-color: #3a7bd5;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📈 StockAnalyzer</h1>
+  <p class="subtitle">台股 × A股 技術分析 | 法人籌碼 | 買賣建議</p>
+
+  <form method="POST" action="/analyze" onsubmit="document.querySelector('.loading').style.display='block'">
+    <div class="input-group">
+      <select name="market" id="marketSelect">
+        <option value="auto">自動</option>
+        <option value="tw">台股</option>
+        <option value="sh">滬股</option>
+        <option value="sz">深股</option>
+      </select>
+      <input type="text" name="stock_id" id="stockInput" placeholder="股票代號 (ex: 2330 / 600519)" autofocus>
+      <button type="submit">分析</button>
+    </div>
+  </form>
+
+  <div class="loading"><div class="spinner"></div>分析中，請稍後...</div>
+
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+
+  <div class="examples">
+    <div class="group">
+      <span class="group-label">🇹🇼 台股</span>
+      <span onclick="setStock('tw', '2330')">台積電 2330</span>
+      <span onclick="setStock('tw', '2317')">鴻海 2317</span>
+      <span onclick="setStock('tw', '2454')">聯發科 2454</span>
+      <span onclick="setStock('tw', '2881')">富邦金 2881</span>
+    </div>
+    <div class="group">
+      <span class="group-label">🇨🇳 A股</span>
+      <span onclick="setStock('sh', '600519')">貴州茅臺 600519</span>
+      <span onclick="setStock('sh', '601318')">中國平安 601318</span>
+      <span onclick="setStock('sz', '000858')">五糧液 000858</span>
+      <span onclick="setStock('sz', '300750')">寧德時代 300750</span>
+    </div>
+  </div>
+</div>
+
+<script>
+function setStock(market, code) {
+  document.getElementById('marketSelect').value = market;
+  document.getElementById('stockInput').value = code;
+  document.querySelector('form').submit();
+}
+</script>
+</body>
+</html>
